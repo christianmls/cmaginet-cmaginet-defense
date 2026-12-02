@@ -1,0 +1,13 @@
+[Unit]
+Description=CMAGINET Defense v2
+After=network.target
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/cmaginet_defense/cmaginet_defense_v2.py
+Restart=on-failure
+RestartSec=10
+Nice=5
+CPUAccounting=yes
+MemoryAccounting=yes
+[Install]
+WantedBy=multi-user.target
