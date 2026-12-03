@@ -1,11 +1,28 @@
 {
- "log_dirs": ["/etc/apache2/logs/domlogs"],
- "protected_ips": [],
- "allowlist_file": "/etc/cmaginet_defense/allowlist.txt",
- "temporary_seconds": 86400,
- "seo_cache": "/var/lib/cmaginet_defense/seo-feeds.json",
- "seo_cache_hours": 24,
- "lock_path": "/run/cmaginet_defense.lock",
- "max_ips": 10000,
- "thresholds": {"foreign": [150,300,600,20], "EC": [300,600,1200,60]}
+  "log_dirs": [
+    "/etc/apache2/logs/domlogs"
+  ],
+  "protected_ips": [
+    "66.85.128.68"
+  ],
+  "allowlist_file": "/etc/cmaginet_defense/allowlist.txt",
+  "temporary_seconds": 86400,
+  "seo_cache": "/var/lib/cmaginet_defense/seo-feeds.json",
+  "seo_cache_hours": 24,
+  "lock_path": "/run/cmaginet_defense.lock",
+  "max_ips": 10000,
+  "thresholds": {
+    "foreign": [
+      40,
+      80,
+      200,
+      10
+    ],
+    "EC": [
+      150,
+      350,
+      900,
+      30
+    ]
+  }
 }
