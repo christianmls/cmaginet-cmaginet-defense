@@ -18,7 +18,7 @@ case ${1:-} in
 esac
 [[ $# -le 1 ]] || exit 2
 [[ $EUID -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
-for cmd in systemctl csf flock ip install python3; do
+for cmd in systemctl csf flock ip install python3 dig; do
   command -v "$cmd" >/dev/null || { echo "Missing requirement: $cmd" >&2; exit 1; }
 done
 PY=/usr/bin/python3

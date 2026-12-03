@@ -167,3 +167,87 @@ def main(cfg,apply):
                         if name.endswith(('.gz','bytes_log','.zip','.bz2','.xz')):
                             continue
                         path=os.path.join(root,name)
+                        try:
+                            if not os.path.isfile(path):
+                                continue
+                            st=os.stat(path)
+                            key=(st.st_dev,st.st_ino)
+                            if key in seen:
+                                continue
+                            seen.add(key)
+                            if key not in files and len(files)<2048:
+                                if now-st.st_mtime>600:
+                                    continue
+                                f=open(path,'rb')
+                                if first:
+                                    f.seek(0,2)
+                                else:
+                                    f.seek(max(0,st.st_size-262144))
+                                    if f.tell():
+                                        f.readline()
+                                files[key]=f
+                        except OSError:
+                            continue
+            # Drain renamed files for one scan interval before closing, if at EOF.
+            for key,f in list(files.items()):
+                if key not in seen and f.tell()>=os.fstat(f.fileno()).st_size: f.close(); del files[key]
+            first=False; next_scan=now+10
+        for f in list(files.values()):
+            if os.fstat(f.fileno()).st_size<f.tell(): f.seek(0)
+            for _ in range(1000):
+                pos=f.tell(); line=f.readline(16384)
+                if not line: break
+                if not line.endswith(b'\n'):
+                    if len(line)<16384: f.seek(pos); break
+                    # skip oversized record without storing it
+                    while line and not line.endswith(b'\n'): line=f.readline(16384)
+                    continue
+                m=LOG.match(line)
+                if not m: continue
+                raw,stamp,method,path,status=m.groups()
+                try:
+                    ip=raw.decode('ascii'); a=ipaddress.IPv4Address(ip)
+                    if not a.is_global: continue
+                    ts=datetime.datetime.strptime(stamp.decode('ascii'),'%d/%b/%Y:%H:%M:%S %z').timestamp()
+                except (ValueError,UnicodeError): continue
+                if ts<now-300 or ts>now+5: continue
+                if cooldown.get(ip,0)>now: continue
+                if ip not in states:
+                    if len(states)>=cfg.get('max_ips',10000): continue
+                    states[ip]={}
+                b=int(ts//10); d=states[ip]; v=d.setdefault(b,[0,0]); v[0]+=1; v[1]+=status==b'404'; processed+=1
+                if v[0]%10 and status!=b'404': continue
+                for k in list(d):
+                    if k<bucket-29: del d[k]
+                n10=d.get(bucket,[0,0])[0]; n60=sum(v[0] for k,v in d.items() if k>=bucket-5); n300=sum(v[0] for v in d.values()); e60=sum(v[1] for k,v in d.items() if k>=bucket-5)
+                foreign=cfg['thresholds']['foreign']; local=cfg['thresholds']['EC']
+                if not any(x>=y for x,y in zip((n10,n60,n300,e60),foreign)): continue
+                thresholds=local if is_ec(ip) else foreign
+                if any(x>=y for x,y in zip((n10,n60,n300,e60),thresholds)):
+                    try: jobs.put_nowait((ip,{'10s':n10,'60s':n60,'300s':n300,'404_60s':e60})); cooldown[ip]=now+300; del states[ip]
+                    except queue.Full: pass
+        if now>=next_gc:
+            for ip,d in list(states.items()):
+                if not d or max(d)<bucket-29: del states[ip]
+            cooldown={ip:t for ip,t in cooldown.items() if t>now}; next_gc=now+30
+        if now-last_health>=60:
+            emit(status='HEALTH',
+                 monitored_files=len(files),
+                 requests_processed=processed,
+                 active_ips=len(states),
+                 queue_pending=jobs.qsize(),
+                 cooldown_ips=len(cooldown),
+                 top_ips=sorted(
+                     ((ip, sum(v[0] for k,v in d.items() if k>=bucket-29))
+                      for ip,d in states.items()),
+                     key=lambda x:x[1],
+                     reverse=True
+                 )[:10])
+            processed=0
+            last_health=now
+        time.sleep(1)
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(); p.add_argument('--config',default='/etc/cmaginet_defense/config-v2.json'); p.add_argument('--apply',action='store_true'); p.add_argument('--refresh-seo',action='store_true'); args=p.parse_args(); cfg=json.loads(Path(args.config).read_text())
+    if args.refresh_seo: refresh(cfg)
+    else: main(cfg,args.apply)

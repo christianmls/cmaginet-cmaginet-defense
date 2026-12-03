@@ -2,9 +2,7 @@
   "log_dirs": [
     "/etc/apache2/logs/domlogs"
   ],
-  "protected_ips": [
-    "66.85.128.68"
-  ],
+  "protected_ips": [],
   "allowlist_file": "/etc/cmaginet_defense/allowlist.txt",
   "temporary_seconds": 86400,
   "seo_cache": "/var/lib/cmaginet_defense/seo-feeds.json",
